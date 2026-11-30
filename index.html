@@ -1,0 +1,1651 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>БЕЗДНА: ПОБЕГ 3D</title>
+<style>
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    margin: 0;
+    padding: 0;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #030305;
+    font-family: 'Courier New', Courier, monospace, sans-serif;
+    color: #e5e7eb;
+    touch-action: none;
+  }
+  #game-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    z-index: 1;
+  }
+  #static-noise {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 6;
+    opacity: 0;
+    mix-blend-mode: screen;
+  }
+  #danger-vignette {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 5;
+    box-shadow: inset 0 0 90px rgba(220, 38, 38, 0);
+    transition: box-shadow 0.12s;
+  }
+
+  /* Шкаф ішіндегі есік саңылаулары */
+  #locker-slits {
+    position: fixed;
+    inset: 0;
+    z-index: 8;
+    pointer-events: none;
+    background:
+      linear-gradient(90deg, #020203 0%, #020203 24%, transparent 25%, transparent 32%, #020203 33%, #020203 67%, transparent 68%, transparent 75%, #020203 76%, #020203 100%),
+      radial-gradient(circle, transparent 40%, rgba(0,0,0,0.92) 95%);
+  }
+
+  .cinema-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    height: 0;
+    background: #000;
+    z-index: 25;
+    pointer-events: none;
+    transition: height 0.45s ease;
+  }
+  .cinema-bar.top { top: 0; border-bottom: 1px solid rgba(220, 38, 38, 0.35); }
+  .cinema-bar.bottom { bottom: 0; border-top: 1px solid rgba(220, 38, 38, 0.35); }
+  body.cinematic .cinema-bar { height: 12vh; }
+
+  #scanlines {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 7;
+    opacity: 0;
+    background: repeating-linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.035) 0px,
+      rgba(255, 255, 255, 0.035) 1px,
+      transparent 2px,
+      transparent 4px
+    );
+    transition: opacity 0.4s;
+  }
+  body.cinematic #scanlines,
+  body.horror-hud #scanlines {
+    opacity: 0.6;
+  }
+
+  #rotate-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: #07070a;
+    z-index: 9999;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 24px;
+  }
+  @media screen and (orientation: portrait) and (max-width: 920px) {
+    #rotate-overlay { display: flex !important; }
+  }
+  .phone-icon {
+    width: 54px;
+    height: 94px;
+    border: 3px solid #ef4444;
+    border-radius: 10px;
+    margin-bottom: 18px;
+    animation: rotatePhone 2.2s ease-in-out infinite;
+  }
+  @keyframes rotatePhone {
+    0%, 15% { transform: rotate(0deg); }
+    45%, 70% { transform: rotate(-90deg); }
+    90%, 100% { transform: rotate(0deg); }
+  }
+
+  .overlay-screen {
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(circle at 50% 38%, rgba(185, 28, 28, 0.25), transparent 62%),
+      linear-gradient(180deg, rgba(4, 4, 7, 0.92) 0%, rgba(2, 2, 4, 0.98) 100%);
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 16px 24px;
+  }
+  .hidden { display: none !important; }
+
+  .rec-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.72rem;
+    letter-spacing: 3px;
+    color: #fca5a5;
+    background: rgba(127, 29, 29, 0.4);
+    border: 1px solid rgba(239, 68, 68, 0.55);
+    padding: 4px 12px;
+    border-radius: 4px;
+    margin-bottom: 8px;
+  }
+  .rec-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #ef4444;
+    box-shadow: 0 0 8px #ef4444;
+    animation: blinkRec 1s infinite;
+  }
+  @keyframes blinkRec {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.15; }
+  }
+
+  h1 {
+    font-size: clamp(1.7rem, 4.4vw, 2.9rem);
+    letter-spacing: 5px;
+    color: #dc2626;
+    text-shadow: 0 0 20px rgba(220, 38, 38, 0.8), 2px 0 0 rgba(255,255,255,0.1);
+    margin-bottom: 8px;
+    animation: glitchTitle 4s infinite;
+  }
+  @keyframes glitchTitle {
+    0%, 93%, 100% { transform: translate(0, 0); }
+    94% { transform: translate(-3px, 1px); }
+    95% { transform: translate(3px, -1px); }
+    96% { transform: translate(-1px, 0); }
+  }
+
+  .desc {
+    max-width: 560px;
+    font-size: 0.85rem;
+    color: #d1d5db;
+    margin-bottom: 12px;
+    line-height: 1.45;
+  }
+  .tips {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px 16px;
+    background: rgba(20, 6, 8, 0.82);
+    border: 1px solid rgba(220, 38, 38, 0.35);
+    padding: 10px 16px;
+    border-radius: 4px;
+    font-size: 0.78rem;
+    text-align: left;
+    margin-bottom: 16px;
+  }
+  .btn-main {
+    background: linear-gradient(180deg, #b91c1c, #450a0a);
+    color: #fef2f2;
+    border: 1px solid #f87171;
+    padding: 12px 34px;
+    font-size: 0.98rem;
+    font-weight: 700;
+    letter-spacing: 3px;
+    border-radius: 4px;
+    cursor: pointer;
+    box-shadow: 0 0 26px rgba(220, 38, 38, 0.65);
+  }
+  .btn-main:active { transform: scale(0.96); }
+
+  /* Кино рассказ */
+  #story-box {
+    position: fixed;
+    left: 50%;
+    bottom: 14vh;
+    transform: translateX(-50%);
+    width: min(92vw, 680px);
+    background: rgba(10, 3, 5, 0.9);
+    border-left: 4px solid #dc2626;
+    border-top: 1px solid rgba(239, 68, 68, 0.35);
+    border-right: 1px solid rgba(239, 68, 68, 0.25);
+    border-bottom: 1px solid rgba(239, 68, 68, 0.35);
+    border-radius: 4px;
+    padding: 14px 18px;
+    z-index: 30;
+    box-shadow: 0 12px 42px rgba(0, 0, 0, 0.95), 0 0 22px rgba(185, 28, 28, 0.3);
+  }
+  #story-chapter {
+    font-size: 0.72rem;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    color: #ef4444;
+    margin-bottom: 5px;
+    font-weight: 700;
+  }
+  #story-text {
+    font-size: clamp(0.88rem, 2.2vw, 1.04rem);
+    line-height: 1.5;
+    color: #f9fafb;
+    min-height: 3em;
+  }
+  .story-actions {
+    margin-top: 10px;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+  .story-btn {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(239, 68, 68, 0.45);
+    color: #e5e7eb;
+    padding: 6px 14px;
+    border-radius: 4px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+  .story-btn.primary {
+    background: #991b1b;
+    border-color: #f87171;
+    color: #fff;
+  }
+
+  /* Хоррор HUD */
+  #hud {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    pointer-events: none;
+  }
+  .top-bar {
+    position: absolute;
+    top: 10px;
+    left: 14px;
+    right: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+  .stats-box {
+    background: rgba(12, 3, 5, 0.82);
+    border-left: 3px solid #dc2626;
+    border-top: 1px solid rgba(239, 68, 68, 0.32);
+    border-right: 1px solid rgba(239, 68, 68, 0.22);
+    border-bottom: 1px solid rgba(239, 68, 68, 0.32);
+    padding: 8px 13px;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    letter-spacing: 0.5px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
+  }
+  .radar-row {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+    flex-wrap: wrap;
+  }
+  .radar-box {
+    background: rgba(16, 4, 6, 0.85);
+    border: 1px solid rgba(220, 38, 38, 0.5);
+    padding: 5px 10px;
+    border-radius: 4px;
+    font-size: 0.73rem;
+    letter-spacing: 0.8px;
+    color: #fca5a5;
+  }
+  .key-compass {
+    background: rgba(24, 18, 4, 0.85);
+    border: 1px solid rgba(250, 204, 21, 0.45);
+    padding: 5px 10px;
+    border-radius: 4px;
+    font-size: 0.73rem;
+    color: #fde047;
+  }
+  .bar-wrap {
+    width: 126px;
+    height: 6px;
+    background: #1c090b;
+    border: 1px solid rgba(239, 68, 68, 0.25);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-top: 4px;
+  }
+  .bar-fill {
+    height: 100%;
+    transition: width 0.15s;
+  }
+  #battery-bar { background: linear-gradient(90deg, #b45309, #facc15); width: 100%; }
+  #stamina-bar { background: linear-gradient(90deg, #7f1d1d, #ef4444); width: 100%; }
+
+  .top-btns {
+    display: flex;
+    gap: 8px;
+    pointer-events: auto;
+  }
+  .icon-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 4px;
+    background: rgba(15, 5, 7, 0.82);
+    border: 1px solid rgba(239, 68, 68, 0.45);
+    color: #fca5a5;
+    font-size: 1.05rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #crosshair {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 12px;
+    height: 12px;
+    transform: translate(-50%, -50%);
+  }
+  #crosshair::before, #crosshair::after {
+    content: '';
+    position: absolute;
+    background: rgba(239, 68, 68, 0.75);
+  }
+  #crosshair::before { left: 5px; top: 0; width: 2px; height: 12px; }
+  #crosshair::after { top: 5px; left: 0; height: 2px; width: 12px; }
+
+  #msg-toast {
+    position: absolute;
+    top: 17%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(20, 4, 6, 0.92);
+    border: 1px solid rgba(239, 68, 68, 0.7);
+    padding: 7px 16px;
+    border-radius: 4px;
+    font-size: 0.82rem;
+    letter-spacing: 1px;
+    color: #fca5a5;
+    opacity: 0;
+    transition: opacity 0.25s;
+    white-space: nowrap;
+    box-shadow: 0 0 20px rgba(220, 38, 38, 0.4);
+  }
+
+  #joystick-zone {
+    position: absolute;
+    bottom: 18px;
+    left: 22px;
+    width: 116px;
+    height: 116px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(127, 29, 29, 0.18), rgba(5, 2, 3, 0.5));
+    border: 1.5px solid rgba(239, 68, 68, 0.45);
+    pointer-events: auto;
+  }
+  #joystick-knob {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 46px;
+    height: 46px;
+    margin: -23px 0 0 -23px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #ef4444, #450a0a);
+    border: 1.5px solid rgba(254, 202, 202, 0.65);
+    box-shadow: 0 0 16px rgba(220, 38, 38, 0.7);
+  }
+
+  .action-pad {
+    position: absolute;
+    bottom: 18px;
+    right: 22px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 9px;
+    pointer-events: auto;
+  }
+  .action-row {
+    display: flex;
+    gap: 9px;
+  }
+  .act-btn {
+    min-width: 62px;
+    height: 52px;
+    padding: 0 11px;
+    border-radius: 4px;
+    background: rgba(16, 5, 7, 0.84);
+    border: 1px solid rgba(239, 68, 68, 0.4);
+    color: #f3f4f6;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.65);
+  }
+  .act-btn.active {
+    background: rgba(153, 27, 27, 0.9);
+    border-color: #f87171;
+    box-shadow: 0 0 14px rgba(220, 38, 38, 0.6);
+  }
+  #btn-interact {
+    background: linear-gradient(180deg, #dc2626, #7f1d1d);
+    color: #fff;
+    font-weight: 800;
+    border-color: #fca5a5;
+    box-shadow: 0 0 20px rgba(220, 38, 38, 0.75);
+  }
+</style>
+</head>
+<body>
+
+<div class="cinema-bar top"></div>
+<div class="cinema-bar bottom"></div>
+<div id="scanlines"></div>
+<div id="locker-slits" class="hidden"></div>
+
+<div id="rotate-overlay">
+  <div class="phone-icon"></div>
+  <h2 style="color:#ef4444; margin-bottom:8px;">ТЕЛЕФОНДЫ КӨЛДЕНЕҢ БҰРЫҢЫЗ</h2>
+  <p style="color:#9ca3af; font-size:0.9rem;">Ойын көлденең (ландшафт) режимде ойнауға арналған.</p>
+</div>
+
+<canvas id="game-canvas"></canvas>
+<canvas id="static-noise"></canvas>
+<div id="danger-vignette"></div>
+
+<!-- Кино рассказ -->
+<div id="story-box" class="hidden">
+  <div id="story-chapter">КӨРІНІС 01 • БЕЛГІСІЗ ТЕРЕҢДІК</div>
+  <div id="story-text"></div>
+  <div class="story-actions">
+    <button id="btn-story-skip" class="story-btn">ӨТКІЗУ</button>
+    <button id="btn-story-next" class="story-btn primary">КЕЛЕСІ →</button>
+  </div>
+</div>
+
+<!-- Басты хоррор экран -->
+<div id="start-screen" class="overlay-screen">
+  <div class="rec-tag"><span class="rec-dot"></span>CAM-09 • ОБЪЕКТ БОСТАНДЫҚТА</div>
+  <h1>БЕЗДНА: ПОБЕГ</h1>
+  <p class="desc">Қараңғы бункерде 3 кілт тауып, гермоесікті ашыңыз. Егер Тіршілік иесі қуса — дәліздегі <b>темір шкафтарға</b> кіріп тығылыңыз!</p>
+  <div class="tips">
+    <div>🕹 <b>Сол жақ:</b> Жүру</div>
+    <div>👆 <b>Оң жақ:</b> Айналаны қарау</div>
+    <div>🚪 <b>Шкафтар:</b> Монстрдан тығылу</div>
+    <div>🧭 <b>Компас:</b> Кілт бағытын көрсетеді</div>
+  </div>
+  <button id="start-btn" class="btn-main">КИНОНЫ БАСТАУ</button>
+</div>
+
+<!-- Соңғы экран -->
+<div id="end-screen" class="overlay-screen hidden">
+  <h1 id="end-title">ВЫ ПОГИБЛИ</h1>
+  <p id="end-desc" class="desc">Существо настигло вас в темноте.</p>
+  <button id="restart-btn" class="btn-main">ҚАЙТА БАСТАУ</button>
+</div>
+
+<!-- Хоррор HUD -->
+<div id="hud" class="hidden">
+  <div class="top-bar">
+    <div>
+      <div class="stats-box">
+        <div>🔑 КІЛТТЕР: <b id="keys-count" style="color:#f87171;">0</b> / 3 &nbsp;|&nbsp; ⏱ <span id="timer-val">00:00</span></div>
+        <div style="margin-top:4px; font-size:0.7rem; color:#facc15;">🔦 ШАМ: ∞ &nbsp;|&nbsp; <span id="hide-badge" style="color:#4ade80;">АШЫҚ АЛАҢ</span></div>
+        <div class="bar-wrap"><div id="battery-bar" class="bar-fill"></div></div>
+        <div style="margin-top:4px; font-size:0.7rem; color:#f87171;">🩸 ТӨЗІМДІЛІК</div>
+        <div class="bar-wrap"><div id="stamina-bar" class="bar-fill"></div></div>
+      </div>
+      <div class="radar-row">
+        <div class="radar-box" id="threat-status">👁 СЕНСОР: ТЫНЫШ</div>
+        <div class="key-compass" id="key-compass">🧭 КІЛТ: ⬆</div>
+      </div>
+    </div>
+    <div class="top-btns">
+      <button id="btn-mute" class="icon-btn">🔊</button>
+      <button id="btn-fullscreen" class="icon-btn">⛶</button>
+    </div>
+  </div>
+
+  <div id="crosshair"></div>
+  <div id="msg-toast"></div>
+
+  <div id="joystick-zone">
+    <div id="joystick-knob"></div>
+  </div>
+
+  <div class="action-pad">
+    <button id="btn-interact" class="act-btn hidden">✋ АЛУ</button>
+    <div class="action-row">
+      <button id="btn-crouch" class="act-btn">🤫<br>ТЫНЫШ</button>
+      <button id="btn-flash" class="act-btn active">🔦<br>ЖАРЫҚ</button>
+      <button id="btn-sprint" class="act-btn">🏃<br>ЖҮГІРУ</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const audio = {
+  ctx: null,
+  masterGain: null,
+  noiseGain: null,
+  muted: false,
+  init() {
+    if (this.ctx) return;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    this.ctx = new AudioCtx();
+    this.masterGain = this.ctx.createGain();
+    this.masterGain.gain.value = 0.72;
+    this.masterGain.connect(this.ctx.destination);
+    this.startDrone();
+    this.startStaticAudio();
+  },
+  resume() {
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+  },
+  setMuted(m) {
+    this.muted = m;
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setTargetAtTime(m ? 0 : 0.72, this.ctx.currentTime, 0.05);
+    }
+  },
+  startDrone() {
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.value = 39;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 105;
+    gain.gain.value = 0.15;
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start();
+  },
+  startStaticAudio() {
+    const bufferSize = this.ctx.sampleRate * 2;
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    const whiteNoise = this.ctx.createBufferSource();
+    whiteNoise.buffer = buffer;
+    whiteNoise.loop = true;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 1800;
+
+    this.noiseGain = this.ctx.createGain();
+    this.noiseGain.gain.value = 0;
+
+    whiteNoise.connect(filter);
+    filter.connect(this.noiseGain);
+    this.noiseGain.connect(this.masterGain);
+    whiteNoise.start();
+  },
+  setStaticLevel(level) {
+    if (this.noiseGain && this.ctx) {
+      const target = this.muted ? 0 : Math.min(0.3, level * 0.3);
+      this.noiseGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.04);
+    }
+  },
+  playTone(freq, type, dur, vol = 0.2) {
+    if (!this.ctx || this.muted) return;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start();
+    osc.stop(this.ctx.currentTime + dur);
+  },
+  playHeartbeat() {
+    if (!this.ctx || this.muted) return;
+    this.playTone(58, 'sine', 0.14, 0.36);
+    setTimeout(() => this.playTone(48, 'sine', 0.18, 0.28), 140);
+  },
+  playLockerDoor() {
+    this.playTone(140, 'sawtooth', 0.16, 0.25);
+    setTimeout(() => this.playTone(95, 'square', 0.12, 0.2), 90);
+  },
+  playStep() { this.playTone(75, 'triangle', 0.08, 0.12); },
+  playClick() { this.playTone(900, 'square', 0.04, 0.15); },
+  playPickup() { this.playTone(620, 'sine', 0.26, 0.28); },
+  playAlert() { this.playTone(210, 'sawtooth', 0.38, 0.28); },
+  playScream() {
+    if (!this.ctx || this.muted) return;
+    for (let i = 0; i < 5; i++) {
+      this.playTone(120 + i * 95, 'sawtooth', 0.95, 0.38);
+    }
+  }
+};
+
+// 1 = қабырға, 2 = кілт, 3 = батарея/белгі, 4 = шығар есік, 5 = тығылатын темір шкаф
+const MAP = [
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  [1,0,0,0,1,0,0,0,0,0,1,2,0,0,1],
+  [1,0,1,0,1,0,1,1,1,0,1,1,1,0,1],
+  [1,0,1,0,0,5,0,3,1,0,0,5,0,0,1],
+  [1,0,1,1,1,1,1,0,1,1,1,0,1,0,1],
+  [1,0,0,0,0,0,1,0,0,0,0,0,1,3,1],
+  [1,1,1,0,1,0,1,1,1,1,1,0,1,1,1],
+  [1,2,0,5,1,0,0,0,5,0,1,0,0,0,1],
+  [1,0,1,1,1,0,1,1,1,0,1,1,1,0,1],
+  [1,0,0,0,0,0,1,3,0,0,0,5,0,0,1],
+  [1,1,1,0,1,1,1,0,1,1,1,0,1,0,1],
+  [1,0,5,0,0,0,0,0,1,2,0,0,1,0,1],
+  [1,0,1,1,1,1,1,0,1,1,1,1,1,0,1],
+  [1,0,0,0,0,0,0,0,0,5,0,0,0,4,1],
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+];
+const CELL = 4;
+
+const INTRO_STORY = [
+  "«Дабыл №9: Карантин бұзылды...» Қараңғы дәліздің арғы басында қызыл көзді бейне бір сәт жылт етіп, түнекке сіңді!",
+  "Ол жарық пен дыбысқа шабуылдайды. Қуып жетсе — дәліздердегі жасыл шамды темір шкафтарға кіріп тығыл!",
+  "3 кілт тауып, гермоесікті аш. Жоғарғы компас кілттердің қай бағытта екенін көрсетеді..."
+];
+
+const ESCAPE_STORY = [
+  "ГЕРМОЕСІК АШЫЛДЫ! Артыңнан ашулы айқай естіліп, қызыл көздер қараңғыдан атып шықты!",
+  "Жанұшыра алға жүгірдің! Қабырғалар дірілдеп, артта Существо өкшеңді басып келеді!",
+  "Жарық сәулесі көрінді! Сен бункерден атып шығып, өмір мен өлімнің арасынан суырылып кеттің!"
+];
+
+const state = {
+  mode: 'menu', // 'menu' | 'intro' | 'playing' | 'escape' | 'ended'
+  pausedPortrait: false,
+  muted: false,
+  keys: 0,
+  battery: 100,
+  stamina: 100,
+  elapsed: 0,
+  flashOn: true,
+  crouching: false,
+  sprinting: false,
+  hiding: false,
+  savedPos: { x: 0, z: 0 },
+  yaw: 0,
+  pitch: 0,
+  joyX: 0,
+  joyY: 0,
+  stepTimer: 0,
+  heartTimer: 0,
+  interactTarget: null,
+  storyLines: [],
+  storyIndex: 0,
+  storyTimer: 0,
+  typeTimer: 0,
+  typedChars: 0,
+  escapeTime: 0
+};
+
+let scene, camera, renderer, flashLight, dimGlowLight, monster, monsterLight, exitDoor;
+let noiseCanvas, noiseCtx;
+let walls = [], items = [];
+const clock = new THREE.Clock();
+
+function initStaticNoise() {
+  noiseCanvas = document.getElementById('static-noise');
+  noiseCtx = noiseCanvas.getContext('2d');
+  resizeNoiseCanvas();
+}
+
+function resizeNoiseCanvas() {
+  if (!noiseCanvas) return;
+  noiseCanvas.width = Math.max(160, Math.floor(window.innerWidth / 3));
+  noiseCanvas.height = Math.max(90, Math.floor(window.innerHeight / 3));
+}
+
+function renderStaticNoise(intensity) {
+  if (!noiseCtx || intensity <= 0.02) {
+    noiseCanvas.style.opacity = '0';
+    return;
+  }
+  const w = noiseCanvas.width;
+  const h = noiseCanvas.height;
+  const img = noiseCtx.createImageData(w, h);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const v = Math.random() * 255;
+    d[i] = v;
+    d[i + 1] = v;
+    d[i + 2] = v;
+    d[i + 3] = Math.min(230, intensity * 210);
+  }
+  noiseCtx.putImageData(img, 0, 0);
+  noiseCanvas.style.opacity = String(Math.min(0.85, intensity * 0.9));
+}
+
+function createWallTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#262930';
+  g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 2500; i++) {
+    const v = 25 + Math.random() * 35;
+    g.fillStyle = `rgb(${v},${v},${v+4})`;
+    g.fillRect(Math.random()*256, Math.random()*256, 3, 3);
+  }
+  g.strokeStyle = 'rgba(0,0,0,0.45)';
+  g.lineWidth = 4;
+  g.strokeRect(0, 0, 256, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+function initThree() {
+  const canvas = document.getElementById('game-canvas');
+  scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x050609, 0.062);
+
+  camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 45);
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+
+  scene.add(new THREE.AmbientLight(0x283044, 0.95));
+
+  dimGlowLight = new THREE.PointLight(0x64748b, 0.75, 8.5, 1.6);
+  dimGlowLight.position.set(0, 0.2, 0);
+  camera.add(dimGlowLight);
+
+  flashLight = new THREE.SpotLight(0xfff8e2, 4.5, 32, Math.PI / 4.4, 0.38, 1.05);
+  flashLight.position.set(0, 0, 0);
+  flashLight.target.position.set(0, 0, -1);
+  camera.add(flashLight);
+  camera.add(flashLight.target);
+  scene.add(camera);
+
+  const wallTex = createWallTexture();
+  const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.85 });
+  const floorMat = new THREE.MeshStandardMaterial({ color: 0x181b22, roughness: 0.85 });
+
+  const size = MAP.length * CELL;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(size, size), floorMat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(size/2 - CELL/2, 0, size/2 - CELL/2);
+  scene.add(floor);
+
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(size, size), floorMat);
+  ceil.rotation.x = Math.PI / 2;
+  ceil.position.set(size/2 - CELL/2, 3.6, size/2 - CELL/2);
+  scene.add(ceil);
+
+  const boxGeo = new THREE.BoxGeometry(CELL, 3.6, CELL);
+  const keyGeo = new THREE.TorusGeometry(0.25, 0.07, 8, 16);
+  const batGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.36, 12);
+  const lockerGeo = new THREE.BoxGeometry(0.85, 2.3, 0.85);
+  const lockerMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.6 });
+  const lockerBeaconMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+
+  for (let z = 0; z < MAP.length; z++) {
+    for (let x = 0; x < MAP[z].length; x++) {
+      const cell = MAP[z][x];
+      const wx = x * CELL;
+      const wz = z * CELL;
+
+      if (cell === 1) {
+        const w = new THREE.Mesh(boxGeo, wallMat);
+        w.position.set(wx, 1.8, wz);
+        scene.add(w);
+        walls.push({ x: wx, z: wz });
+      } else if (cell === 2) {
+        const key = new THREE.Mesh(keyGeo, new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xa16207 }));
+        key.position.set(wx, 1.1, wz);
+        scene.add(key);
+        items.push({ mesh: key, type: 'key', x: wx, z: wz, collected: false });
+      } else if (cell === 3) {
+        const bat = new THREE.Mesh(batGeo, new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x14532d }));
+        bat.position.set(wx, 1.0, wz);
+        scene.add(bat);
+        items.push({ mesh: bat, type: 'battery', x: wx, z: wz, collected: false });
+      } else if (cell === 4) {
+        exitDoor = new THREE.Mesh(
+          new THREE.BoxGeometry(CELL * 0.9, 3.4, 0.4),
+          new THREE.MeshStandardMaterial({ color: 0x991b1b, emissive: 0x450a0a })
+        );
+        exitDoor.position.set(wx, 1.7, wz);
+        scene.add(exitDoor);
+        items.push({ mesh: exitDoor, type: 'exit', x: wx, z: wz, collected: false });
+      } else if (cell === 5) {
+        const locker = new THREE.Group();
+        const body = new THREE.Mesh(lockerGeo, lockerMat);
+        body.position.y = 1.15;
+        const lightStrip = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.9), lockerBeaconMat);
+        lightStrip.position.y = 2.05;
+        locker.add(body, lightStrip);
+        locker.position.set(wx, 0, wz);
+        scene.add(locker);
+        items.push({ mesh: locker, type: 'locker', x: wx, z: wz, collected: false });
+      }
+    }
+  }
+
+  const monsterGroup = new THREE.Group();
+  const darkMat = new THREE.MeshStandardMaterial({
+    color: 0x261418,
+    emissive: 0x38080d,
+    roughness: 0.45
+  });
+
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.46, 1.45, 12), darkMat);
+  body.position.y = 0.95;
+  monsterGroup.add(body);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 12), darkMat);
+  head.scale.set(0.9, 1.15, 1.0);
+  head.position.set(0, 2.02, 0.05);
+  monsterGroup.add(head);
+
+  const armGeo = new THREE.CylinderGeometry(0.09, 0.06, 1.15, 8);
+  const armL = new THREE.Mesh(armGeo, darkMat);
+  armL.position.set(-0.46, 1.15, 0.14);
+  armL.rotation.x = -0.35;
+  armL.rotation.z = 0.12;
+
+  const armR = new THREE.Mesh(armGeo, darkMat);
+  armR.position.set(0.46, 1.15, 0.14);
+  armR.rotation.x = -0.35;
+  armR.rotation.z = -0.12;
+  monsterGroup.add(armL, armR);
+
+  const eyeGeo = new THREE.SphereGeometry(0.09, 10, 10);
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2222 });
+  const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+  eyeL.position.set(-0.12, 2.05, 0.32);
+  const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
+  eyeR.position.set(0.12, 2.05, 0.32);
+  monsterGroup.add(eyeL, eyeR);
+
+  monsterLight = new THREE.PointLight(0xff3b3b, 1.4, 7.0, 1.5);
+  monsterLight.position.set(0, 1.8, 0.5);
+  monsterGroup.add(monsterLight);
+
+  monsterGroup.position.set(3 * CELL, 0, 3 * CELL);
+  scene.add(monsterGroup);
+  monster = {
+    mesh: monsterGroup,
+    body: body,
+    head: head,
+    armL: armL,
+    armR: armR,
+    targetX: 3 * CELL,
+    targetZ: 3 * CELL,
+    chasing: false,
+    walkPhase: 0
+  };
+}
+
+function showToast(text) {
+  const el = document.getElementById('msg-toast');
+  el.textContent = text;
+  el.style.opacity = '1';
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.style.opacity = '0'; }, 2200);
+}
+
+function checkCollision(nx, nz, radius = 0.75) {
+  for (let i = 0; i < walls.length; i++) {
+    const w = walls[i];
+    if (Math.abs(nx - w.x) < CELL / 2 + radius && Math.abs(nz - w.z) < CELL / 2 + radius) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function setHiding(hideState, lockerObj = null) {
+  state.hiding = hideState;
+  const slits = document.getElementById('locker-slits');
+  const badge = document.getElementById('hide-badge');
+  if (hideState && lockerObj) {
+    state.savedPos = { x: camera.position.x, z: camera.position.z };
+    camera.position.set(lockerObj.x, 1.55, lockerObj.z);
+    state.flashOn = false;
+    state.sprinting = false;
+    document.getElementById('btn-flash').classList.remove('active');
+    document.getElementById('btn-sprint').classList.remove('active');
+    slits.classList.remove('hidden');
+    badge.textContent = 'ШКАФ ІШІНДЕ (ҚАУІПСІЗ)';
+    badge.style.color = '#38bdf8';
+    monster.chasing = false;
+    audio.playLockerDoor();
+    showToast('🤫 ТЫНЫШ ОТЫР! ШКАФ ІШІНДЕСІҢ');
+  } else {
+    if (state.savedPos.x !== 0 || state.savedPos.z !== 0) {
+      camera.position.set(state.savedPos.x, 1.7, state.savedPos.z);
+    }
+    slits.classList.add('hidden');
+    badge.textContent = 'АШЫҚ АЛАҢ';
+    badge.style.color = '#4ade80';
+    audio.playLockerDoor();
+  }
+}
+
+function showStoryLine() {
+  const box = document.getElementById('story-box');
+  const chapterEl = document.getElementById('story-chapter');
+  const textEl = document.getElementById('story-text');
+  box.classList.remove('hidden');
+  document.body.classList.add('cinematic');
+  document.body.classList.remove('horror-hud');
+
+  if (state.mode === 'intro') {
+    chapterEl.textContent = `КӨРІНІС 0${state.storyIndex + 1} • БУНКЕР №9`;
+  } else {
+    chapterEl.textContent = `ҚАШУ 0${state.storyIndex + 1} • ҚАУІП АЙМАҒЫ`;
+  }
+  state.storyTimer = 0;
+  state.typeTimer = 0;
+  state.typedChars = 0;
+  textEl.textContent = '';
+}
+
+function updateTypewriter(dt) {
+  const full = state.storyLines[state.storyIndex] || '';
+  if (state.typedChars < full.length) {
+    state.typeTimer += dt;
+    if (state.typeTimer >= 0.025) {
+      state.typeTimer = 0;
+      state.typedChars++;
+      document.getElementById('story-text').textContent = full.slice(0, state.typedChars);
+    }
+  }
+}
+
+function finishStory() {
+  document.getElementById('story-box').classList.add('hidden');
+  document.body.classList.remove('cinematic');
+  if (state.mode === 'intro') {
+    state.mode = 'playing';
+    camera.position.set(1 * CELL, 1.7, 1 * CELL);
+    camera.rotation.y = 0;
+    camera.rotation.x = 0;
+    monster.mesh.position.set(7 * CELL, 0, 5 * CELL);
+    monster.targetX = 7 * CELL;
+    monster.targetZ = 5 * CELL;
+    document.body.classList.add('horror-hud');
+    document.getElementById('hud').classList.remove('hidden');
+    audio.playAlert();
+    showToast('БАЙҚА! ТІРШІЛІК ИЕСІ АҢДЫП ЖҮР');
+  } else if (state.mode === 'escape') {
+    finalizeWin();
+  }
+}
+
+function nextStoryLine() {
+  const full = state.storyLines[state.storyIndex] || '';
+  if (state.typedChars < full.length) {
+    state.typedChars = full.length;
+    document.getElementById('story-text').textContent = full;
+    return;
+  }
+  state.storyIndex++;
+  if (state.storyIndex >= state.storyLines.length) {
+    finishStory();
+  } else {
+    showStoryLine();
+  }
+}
+
+function startIntroCinema() {
+  state.keys = 0;
+  state.battery = 100;
+  state.stamina = 100;
+  state.elapsed = 0;
+  state.flashOn = true;
+  state.crouching = false;
+  state.sprinting = false;
+  state.hiding = false;
+  state.yaw = 0;
+  state.pitch = 0;
+  state.mode = 'intro';
+  state.storyLines = INTRO_STORY;
+  state.storyIndex = 0;
+
+  document.getElementById('locker-slits').classList.add('hidden');
+  document.getElementById('hide-badge').textContent = 'АШЫҚ АЛАҢ';
+  document.getElementById('hide-badge').style.color = '#4ade80';
+
+  camera.position.set(1 * CELL, 1.7, 1 * CELL);
+  camera.rotation.order = 'YXZ';
+  camera.rotation.y = Math.PI; // 1-дәліз бойына қарайды
+  camera.rotation.x = 0;
+
+  // Прологта монстр дәліздің арғы басында көрінеді
+  monster.mesh.position.set(1 * CELL, 0, 5 * CELL);
+  monster.mesh.rotation.y = 0;
+  monster.chasing = false;
+
+  exitDoor.position.set(13 * CELL, 1.7, 13 * CELL);
+  exitDoor.material.color.setHex(0x991b1b);
+  exitDoor.material.emissive.setHex(0x450a0a);
+
+  items.forEach(it => {
+    it.collected = false;
+    if (it.type !== 'exit' && it.type !== 'locker') it.mesh.visible = true;
+  });
+
+  document.getElementById('keys-count').textContent = '0';
+  document.getElementById('timer-val').textContent = '00:00';
+  document.getElementById('btn-flash').classList.add('active');
+  document.getElementById('btn-crouch').classList.remove('active');
+  document.getElementById('btn-sprint').classList.remove('active');
+  document.getElementById('start-screen').classList.add('hidden');
+  document.getElementById('end-screen').classList.add('hidden');
+  document.getElementById('hud').classList.add('hidden');
+  audio.setStaticLevel(0);
+  renderStaticNoise(0);
+
+  showStoryLine();
+}
+
+function updateIntroCinema(dt) {
+  updateTypewriter(dt);
+  const t = clock.elapsedTime;
+  const flicker = Math.sin(t * 29) > 0.82 ? 0.4 : 4.8;
+  flashLight.intensity = flicker;
+
+  // 1-көріністе монстр дәліз түкпірінде тұрып, кейін қараңғыға бұрылып кетеді
+  if (state.storyIndex === 0) {
+    monster.mesh.position.set(1 * CELL, 0, 4.6 * CELL);
+    monster.mesh.rotation.y = 0;
+  } else {
+    monster.mesh.position.x = 1 * CELL + Math.min(2.5, (state.storyIndex - 0.5) * 1.8);
+    monster.mesh.rotation.y = Math.PI / 2;
+  }
+
+  camera.position.z = 1 * CELL + Math.sin(t * 0.7) * 0.5;
+  camera.position.y = 1.7 + Math.sin(t * 4.5) * 0.04;
+  camera.rotation.order = 'YXZ';
+  camera.rotation.y = Math.PI + Math.sin(t * 0.9) * 0.16;
+
+  renderStaticNoise(0.16);
+  audio.setStaticLevel(0.16);
+
+  state.storyTimer += dt;
+  if (state.storyTimer > 4.6) {
+    nextStoryLine();
+  }
+}
+
+function startEscapeSequence() {
+  state.mode = 'escape';
+  state.escapeTime = 0;
+  state.storyLines = ESCAPE_STORY;
+  state.storyIndex = 0;
+  state.flashOn = true;
+  if (state.hiding) setHiding(false);
+  flashLight.intensity = 5.5;
+  dimGlowLight.intensity = 1.2;
+
+  exitDoor.position.y = 4.9;
+  monster.mesh.position.set(camera.position.x, 0, camera.position.z - 5.5);
+  monster.chasing = true;
+
+  document.body.classList.remove('horror-hud');
+  document.getElementById('hud').classList.add('hidden');
+  audio.playAlert();
+  showStoryLine();
+}
+
+function updateEscapeCinema(dt) {
+  state.escapeTime += dt;
+  updateTypewriter(dt);
+
+  camera.position.z += dt * 4.8;
+  camera.position.y = 1.7 + Math.sin(state.escapeTime * 16) * 0.1;
+  camera.rotation.order = 'YXZ';
+  camera.rotation.y = Math.sin(state.escapeTime * 4.2) * 0.1;
+  camera.rotation.x = 0.04;
+
+  monster.mesh.position.z = camera.position.z - Math.max(2.0, 5.8 - state.escapeTime * 0.95);
+  monster.mesh.position.x = camera.position.x + Math.sin(state.escapeTime * 5) * 0.4;
+  monster.mesh.rotation.y = 0;
+  monster.walkPhase += dt * 17;
+  monster.armL.rotation.x = -0.5 + Math.sin(monster.walkPhase) * 0.45;
+  monster.armR.rotation.x = -0.5 - Math.sin(monster.walkPhase) * 0.45;
+  monster.mesh.position.y = Math.abs(Math.cos(monster.walkPhase)) * 0.09;
+
+  renderStaticNoise(0.28);
+  audio.setStaticLevel(0.28);
+
+  state.storyTimer += dt;
+  if (state.storyTimer > 3.8) {
+    nextStoryLine();
+  }
+}
+
+function finalizeWin() {
+  state.mode = 'ended';
+  document.body.classList.remove('cinematic');
+  document.body.classList.remove('horror-hud');
+  document.getElementById('story-box').classList.add('hidden');
+  audio.setStaticLevel(0);
+  renderStaticNoise(0);
+
+  const endScr = document.getElementById('end-screen');
+  const title = document.getElementById('end-title');
+  const desc = document.getElementById('end-desc');
+  title.textContent = 'СІЗ ҚҰТЫЛДЫҢЫЗ!';
+  title.style.color = '#4ade80';
+  desc.textContent = `Гермоесік ашылып, ${document.getElementById('timer-val').textContent} уақытта қашып шықтыңыз!`;
+  endScr.classList.remove('hidden');
+}
+
+function endGame(win) {
+  if (win) {
+    startEscapeSequence();
+    return;
+  }
+  state.mode = 'ended';
+  if (state.hiding) setHiding(false);
+  document.body.classList.remove('cinematic');
+  document.body.classList.remove('horror-hud');
+  document.getElementById('story-box').classList.add('hidden');
+  audio.setStaticLevel(0);
+  renderStaticNoise(0);
+  document.getElementById('hud').classList.add('hidden');
+  const endScr = document.getElementById('end-screen');
+  const title = document.getElementById('end-title');
+  const desc = document.getElementById('end-desc');
+  audio.playScream();
+  title.textContent = 'СІЗ ҚАЗА ТАПТЫҢЫЗ';
+  title.style.color = '#ef4444';
+  desc.textContent = 'Тіршілік иесі қараңғыда сізді қуып жетті.';
+  endScr.classList.remove('hidden');
+}
+
+function updateKeyCompass() {
+  const compEl = document.getElementById('key-compass');
+  let nearest = null;
+  let minD = Infinity;
+  for (let it of items) {
+    if (it.type === 'key' && !it.collected) {
+      const d = Math.hypot(it.x - camera.position.x, it.z - camera.position.z);
+      if (d < minD) {
+        minD = d;
+        nearest = it;
+      }
+    }
+  }
+  if (!nearest) {
+    const exitIt = items.find(i => i.type === 'exit');
+    if (exitIt) {
+      nearest = exitIt;
+      minD = Math.hypot(exitIt.x - camera.position.x, exitIt.z - camera.position.z);
+    }
+  }
+  if (!nearest) return;
+
+  const worldAngle = Math.atan2(-(nearest.x - camera.position.x), -(nearest.z - camera.position.z));
+  let rel = worldAngle - state.yaw;
+  while (rel > Math.PI) rel -= Math.PI * 2;
+  while (rel < -Math.PI) rel += Math.PI * 2;
+
+  let arrow = '⬆';
+  if (rel > 2.35 || rel < -2.35) arrow = '⬇';
+  else if (rel > 0.78) arrow = '⬅';
+  else if (rel < -0.78) arrow = '➡';
+  else if (rel > 0.25) arrow = '↖';
+  else if (rel < -0.25) arrow = '↗';
+
+  const label = state.keys >= 3 ? 'ШЫҒУ' : 'КІЛТ';
+  compEl.textContent = `🧭 ${label}: ${arrow} (${Math.round(minD)}м)`;
+}
+
+function updatePlayer(dt) {
+  state.elapsed += dt;
+  const mins = String(Math.floor(state.elapsed / 60)).padStart(2, '0');
+  const secs = String(Math.floor(state.elapsed % 60)).padStart(2, '0');
+  document.getElementById('timer-val').textContent = `${mins}:${secs}`;
+
+  state.battery = 100;
+  if (state.flashOn && !state.hiding) {
+    flashLight.intensity = 4.5;
+    dimGlowLight.intensity = 0.85;
+  } else {
+    flashLight.intensity = 0;
+    dimGlowLight.intensity = state.hiding ? 0.25 : 0.65;
+  }
+  document.getElementById('battery-bar').style.width = '100%';
+
+  camera.rotation.order = 'YXZ';
+  camera.rotation.y = state.yaw;
+  camera.rotation.x = state.pitch;
+
+  updateKeyCompass();
+
+  if (state.hiding) {
+    state.stamina = Math.min(100, state.stamina + dt * 18);
+    document.getElementById('stamina-bar').style.width = state.stamina + '%';
+    const btnInt = document.getElementById('btn-interact');
+    btnInt.textContent = '🚪 ШЫҒУ';
+    btnInt.classList.remove('hidden');
+    return;
+  }
+
+  let speed = 3.6;
+  if (state.crouching) {
+    speed = 1.9;
+  } else if (state.sprinting && state.stamina > 5 && (Math.abs(state.joyX) > 0.1 || Math.abs(state.joyY) > 0.1)) {
+    speed = 6.2;
+    state.stamina = Math.max(0, state.stamina - dt * 22);
+  } else {
+    state.stamina = Math.min(100, state.stamina + dt * 12);
+    if (state.stamina <= 5) {
+      state.sprinting = false;
+      document.getElementById('btn-sprint').classList.remove('active');
+    }
+  }
+  document.getElementById('stamina-bar').style.width = state.stamina + '%';
+
+  const targetY = state.crouching ? 1.05 : 1.7;
+  camera.position.y += (targetY - camera.position.y) * Math.min(1, dt * 10);
+
+  const forward = -state.joyY;
+  const right = state.joyX;
+  if (Math.abs(forward) > 0.05 || Math.abs(right) > 0.05) {
+    const sin = Math.sin(state.yaw);
+    const cos = Math.cos(state.yaw);
+    const vx = (right * cos - forward * sin) * speed * dt;
+    const vz = (-right * sin - forward * cos) * speed * dt;
+
+    if (!checkCollision(camera.position.x + vx, camera.position.z)) camera.position.x += vx;
+    if (!checkCollision(camera.position.x, camera.position.z + vz)) camera.position.z += vz;
+
+    state.stepTimer += dt * speed;
+    if (state.stepTimer > 2.3) {
+      state.stepTimer = 0;
+      if (!state.crouching) audio.playStep();
+    }
+  }
+
+  state.interactTarget = null;
+  const btnInt = document.getElementById('btn-interact');
+  for (let it of items) {
+    if (it.collected) continue;
+    if (it.type === 'key' || it.type === 'battery') it.mesh.rotation.y += dt * 2.2;
+    const dist = Math.hypot(camera.position.x - it.x, camera.position.z - it.z);
+    if (dist < 2.3) {
+      state.interactTarget = it;
+      if (it.type === 'exit') btnInt.textContent = '🚪 ШЫҒУ';
+      else if (it.type === 'locker') btnInt.textContent = '🚪 ТЫҒЫЛУ';
+      else btnInt.textContent = '✋ АЛУ';
+      btnInt.classList.remove('hidden');
+      break;
+    }
+  }
+  if (!state.interactTarget) btnInt.classList.add('hidden');
+}
+
+function updateMonster(dt) {
+  const mx = monster.mesh.position.x;
+  const mz = monster.mesh.position.z;
+  const distToPlayer = Math.hypot(camera.position.x - mx, camera.position.z - mz);
+
+  let detectRange = 7.5;
+  if (state.flashOn) detectRange += 5.5;
+  if (state.sprinting) detectRange += 4.0;
+  if (state.crouching) detectRange -= 3.0;
+
+  const wasChasing = monster.chasing;
+  if (state.hiding) {
+    // Егер шкафқа кірсе, монстр ізді жоғалтады
+    monster.chasing = false;
+  } else if (distToPlayer < detectRange) {
+    monster.chasing = true;
+    monster.targetX = camera.position.x;
+    monster.targetZ = camera.position.z;
+    if (!wasChasing) {
+      audio.playAlert();
+      showToast('⚠ ТІРШІЛІК ИЕСІ БАЙҚАДЫ! ШКАФҚА ТЫҒЫЛ!');
+    }
+  } else if (distToPlayer > detectRange + 5) {
+    monster.chasing = false;
+  }
+
+  const threatEl = document.getElementById('threat-status');
+  if (monster.chasing) {
+    threatEl.textContent = `🚨 ҚУҒЫН (${distToPlayer.toFixed(1)}м)`;
+    threatEl.style.color = '#f87171';
+    monsterLight.intensity = 2.6;
+  } else if (distToPlayer < 12) {
+    threatEl.textContent = `⚠ ЖАҚЫН (${distToPlayer.toFixed(1)}м)`;
+    threatEl.style.color = '#facc15';
+    monsterLight.intensity = 1.6;
+  } else {
+    threatEl.textContent = '👁 СЕНСОР: ТЫНЫШ';
+    threatEl.style.color = '#9ca3af';
+    monsterLight.intensity = 1.2;
+  }
+
+  // Жүрек соғысы монстр жақындағанда жиілейді
+  if (distToPlayer < 13) {
+    state.heartTimer += dt;
+    const beatInterval = Math.max(0.45, distToPlayer * 0.11);
+    if (state.heartTimer >= beatInterval) {
+      state.heartTimer = 0;
+      audio.playHeartbeat();
+    }
+  }
+
+  const staticIntensity = distToPlayer < 11 ? Math.pow((11 - distToPlayer) / 11, 1.35) : 0;
+  renderStaticNoise(staticIntensity);
+  audio.setStaticLevel(staticIntensity);
+
+  const vig = document.getElementById('danger-vignette');
+  if (distToPlayer < 12) {
+    const intensity = Math.max(0, (12 - distToPlayer) / 12);
+    vig.style.boxShadow = `inset 0 0 ${60 + intensity * 80}px rgba(180, 180, 190, ${intensity * 0.45}), inset 0 0 ${70 + intensity * 70}px rgba(220, 38, 38, ${intensity * 0.7})`;
+  } else {
+    vig.style.boxShadow = 'inset 0 0 90px rgba(220, 38, 38, 0)';
+  }
+
+  const distToTarget = Math.hypot(monster.targetX - mx, monster.targetZ - mz);
+  if (!monster.chasing && distToTarget < 1.2) {
+    const px = Math.floor(camera.position.x / CELL);
+    const pz = Math.floor(camera.position.z / CELL);
+    for (let tries = 0; tries < 25; tries++) {
+      const rx = Math.max(1, Math.min(MAP.length - 2, px + Math.floor((Math.random() - 0.5) * 9)));
+      const rz = Math.max(1, Math.min(MAP.length - 2, pz + Math.floor((Math.random() - 0.5) * 9)));
+      if (MAP[rz][rx] !== 1) {
+        monster.targetX = rx * CELL;
+        monster.targetZ = rz * CELL;
+        break;
+      }
+    }
+  }
+
+  const mSpeed = monster.chasing ? 4.3 : 2.5;
+  const angle = Math.atan2(monster.targetX - mx, monster.targetZ - mz);
+  monster.mesh.rotation.y = angle;
+  const stepX = Math.sin(angle) * mSpeed * dt;
+  const stepZ = Math.cos(angle) * mSpeed * dt;
+
+  let moved = false;
+  if (!checkCollision(mx + stepX, mz, 0.55)) { monster.mesh.position.x += stepX; moved = true; }
+  else monster.targetX = mx + (Math.random() - 0.5) * 8;
+
+  if (!checkCollision(mx, mz + stepZ, 0.55)) { monster.mesh.position.z += stepZ; moved = true; }
+  else monster.targetZ = mz + (Math.random() - 0.5) * 8;
+
+  if (moved) {
+    monster.walkPhase += dt * (monster.chasing ? 15 : 8.5);
+    monster.body.rotation.z = Math.sin(monster.walkPhase) * 0.08;
+    monster.head.rotation.z = -Math.sin(monster.walkPhase) * 0.14;
+    monster.armL.rotation.x = -0.35 + Math.sin(monster.walkPhase) * 0.35;
+    monster.armR.rotation.x = -0.35 - Math.sin(monster.walkPhase) * 0.35;
+    monster.mesh.position.y = Math.abs(Math.cos(monster.walkPhase)) * 0.07;
+  }
+
+  if (!state.hiding && distToPlayer < 1.35) {
+    endGame(false);
+  }
+}
+
+function triggerInteract() {
+  if (state.hiding) {
+    setHiding(false);
+    return;
+  }
+  const it = state.interactTarget;
+  if (!it) return;
+  if (it.type === 'locker') {
+    setHiding(true, it);
+  } else if (it.type === 'key') {
+    it.collected = true;
+    it.mesh.visible = false;
+    state.keys++;
+    audio.playPickup();
+    document.getElementById('keys-count').textContent = state.keys;
+    if (state.keys >= 3) {
+      exitDoor.material.color.setHex(0x16a34a);
+      exitDoor.material.emissive.setHex(0x14532d);
+      showToast('3 КІЛТ ТАБЫЛДЫ! ШЫҒАР ЕСІККЕ ЖҮГІР!');
+    } else {
+      showToast(`КІЛТ ТАБЫЛДЫ (${state.keys}/3)`);
+    }
+  } else if (it.type === 'battery') {
+    it.collected = true;
+    it.mesh.visible = false;
+    state.battery = 100;
+    audio.playPickup();
+    showToast('ШАМ ҚУАТЫ ТОЛЫҚ');
+  } else if (it.type === 'exit') {
+    if (state.keys >= 3) {
+      audio.playPickup();
+      endGame(true);
+    } else {
+      showToast(`3 КІЛТ ҚАЖЕТ! СІЗДЕ: ${state.keys}`);
+    }
+  }
+}
+
+function setupControls() {
+  const joyZone = document.getElementById('joystick-zone');
+  const joyKnob = document.getElementById('joystick-knob');
+  let joyTouchId = null;
+
+  joyZone.addEventListener('touchstart', e => {
+    e.preventDefault();
+    const t = e.changedTouches[0];
+    joyTouchId = t.identifier;
+    updateJoy(t);
+  }, { passive: false });
+
+  joyZone.addEventListener('touchmove', e => {
+    e.preventDefault();
+    for (let t of e.changedTouches) {
+      if (t.identifier === joyTouchId) updateJoy(t);
+    }
+  }, { passive: false });
+
+  const resetJoy = e => {
+    for (let t of e.changedTouches) {
+      if (t.identifier === joyTouchId) {
+        joyTouchId = null;
+        state.joyX = 0;
+        state.joyY = 0;
+        joyKnob.style.transform = 'translate(0px, 0px)';
+      }
+    }
+  };
+  joyZone.addEventListener('touchend', resetJoy);
+  joyZone.addEventListener('touchcancel', resetJoy);
+
+  function updateJoy(touch) {
+    const rect = joyZone.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const maxR = rect.width / 2 - 16;
+    let dx = touch.clientX - cx;
+    let dy = touch.clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
+    }
+    joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+    state.joyX = dx / maxR;
+    state.joyY = dy / maxR;
+  }
+
+  const canvas = document.getElementById('game-canvas');
+  let lookTouchId = null;
+  let lastX = 0, lastY = 0;
+
+  canvas.addEventListener('touchstart', e => {
+    for (let t of e.changedTouches) {
+      if (lookTouchId === null) {
+        lookTouchId = t.identifier;
+        lastX = t.clientX;
+        lastY = t.clientY;
+      }
+    }
+  }, { passive: true });
+
+  canvas.addEventListener('touchmove', e => {
+    for (let t of e.changedTouches) {
+      if (t.identifier === lookTouchId) {
+        const dx = t.clientX - lastX;
+        const dy = t.clientY - lastY;
+        lastX = t.clientX;
+        lastY = t.clientY;
+        state.yaw -= dx * 0.0045;
+        state.pitch = Math.max(-1.2, Math.min(1.2, state.pitch - dy * 0.0045));
+      }
+    }
+  }, { passive: true });
+
+  const endLook = e => {
+    for (let t of e.changedTouches) {
+      if (t.identifier === lookTouchId) lookTouchId = null;
+    }
+  };
+  canvas.addEventListener('touchend', endLook);
+  canvas.addEventListener('touchcancel', endLook);
+
+  const bindBtn = (id, fn) => {
+    const el = document.getElementById(id);
+    el.addEventListener('touchstart', e => { e.preventDefault(); fn(el); }, { passive: false });
+    el.addEventListener('click', () => fn(el));
+  };
+
+  bindBtn('btn-flash', el => {
+    if (state.hiding) return;
+    state.flashOn = !state.flashOn;
+    audio.playClick();
+    el.classList.toggle('active', state.flashOn);
+  });
+
+  bindBtn('btn-crouch', el => {
+    if (state.hiding) return;
+    state.crouching = !state.crouching;
+    if (state.crouching) {
+      state.sprinting = false;
+      document.getElementById('btn-sprint').classList.remove('active');
+    }
+    el.classList.toggle('active', state.crouching);
+  });
+
+  bindBtn('btn-sprint', el => {
+    if (state.hiding || state.stamina <= 10) return;
+    state.sprinting = !state.sprinting;
+    if (state.sprinting) {
+      state.crouching = false;
+      document.getElementById('btn-crouch').classList.remove('active');
+    }
+    el.classList.toggle('active', state.sprinting);
+  });
+
+  bindBtn('btn-interact', () => triggerInteract());
+  bindBtn('btn-story-next', () => nextStoryLine());
+  bindBtn('btn-story-skip', () => finishStory());
+
+  bindBtn('btn-mute', el => {
+    state.muted = !state.muted;
+    audio.setMuted(state.muted);
+    el.textContent = state.muted ? '🔇' : '🔊';
+  });
+
+  bindBtn('btn-fullscreen', async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+        if (screen.orientation && screen.orientation.lock) {
+          await screen.orientation.lock('landscape').catch(() => {});
+        }
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch (e) {}
+  });
+
+  document.getElementById('start-btn').addEventListener('click', () => {
+    audio.init();
+    audio.resume();
+    startIntroCinema();
+    try {
+      document.documentElement.requestFullscreen().catch(() => {});
+      if (screen.orientation && screen.orientation.lock) {
+        screen.orientation.lock('landscape').catch(() => {});
+      }
+    } catch (e) {}
+  });
+
+  document.getElementById('restart-btn').addEventListener('click', () => {
+    audio.resume();
+    startIntroCinema();
+  });
+}
+
+function checkOrientation() {
+  state.pausedPortrait = window.innerHeight > window.innerWidth && window.innerWidth < 920;
+}
+
+window.addEventListener('resize', () => {
+  checkOrientation();
+  resizeNoiseCanvas();
+  if (camera && renderer) {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  }
+});
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (!state.pausedPortrait) {
+    if (state.mode === 'playing') {
+      updatePlayer(dt);
+      updateMonster(dt);
+      renderer.render(scene, camera);
+    } else if (state.mode === 'escape') {
+      updateEscapeCinema(dt);
+      renderer.render(scene, camera);
+    } else if (state.mode === 'intro') {
+      updateIntroCinema(dt);
+      renderer.render(scene, camera);
+    }
+  }
+}
+
+window.onload = () => {
+  initThree();
+  initStaticNoise();
+  setupControls();
+  checkOrientation();
+  animate();
+};
+</script>
+</body>
+</html>
